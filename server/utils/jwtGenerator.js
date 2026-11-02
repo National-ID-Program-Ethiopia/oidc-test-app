@@ -1,10 +1,9 @@
 import { randomUUID } from 'crypto';
 import { importJWK, SignJWT } from 'jose';
 
-export const generateSignedJwt = async () => {
+export const generateSignedJwt = async (audience = process.env.TOKEN_ENDPOINT) => {
   const {
     CLIENT_ID,
-    TOKEN_ENDPOINT,
     PRIVATE_KEY,
     PRIVATE_KEY_BASE64
   } = process.env;
@@ -21,7 +20,7 @@ export const generateSignedJwt = async () => {
   const payload = {
     iss: CLIENT_ID,
     sub: CLIENT_ID,
-    aud: TOKEN_ENDPOINT
+    aud: audience
   };
 
   return await new SignJWT(payload)

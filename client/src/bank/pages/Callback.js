@@ -16,8 +16,8 @@ const loginError = (title, message, hint, detail) => Object.assign(new Error(mes
 // development, so both mounts share the exchange started for a given code.
 const loginsByCode = new Map();
 
-const completeLogin = async (code, expectedNonce) => {
-  const { data: tokens } = await axios.post(`${API_BASE}/token`, { code });
+const completeLogin = async (code, state, expectedNonce) => {
+  const { data: tokens } = await axios.post(`${API_BASE}/token`, { code, state });
 
   if (tokens.id_token) {
     const { nonce } = jose.decodeJwt(tokens.id_token);
@@ -41,7 +41,7 @@ const completeLogin = async (code, expectedNonce) => {
   }
 
   // The server decrypts JWE / decodes JWS and returns the claims object.
-  const { data: claims } = await axios.post(`${API_BASE}/userinfo/`, { access_token: tokens.access_token });
+  const { data: claims } = await axios.post(`${API_BASE}/userinfo/`, { access_token: tokens.access_token, state });
   if (!claims || typeof claims !== 'object') {
     throw loginError('Could not load your profile', 'The userinfo response could not be read.');
   }
@@ -51,9 +51,9 @@ const completeLogin = async (code, expectedNonce) => {
   return verifiedUser;
 };
 
-const loginOnce = (code) => {
+const loginOnce = (code, state) => {
   if (!loginsByCode.has(code)) {
-    loginsByCode.set(code, completeLogin(code, localStorage.getItem(NONCE_STORAGE_KEY)));
+    loginsByCode.set(code, completeLogin(code, state, localStorage.getItem(NONCE_STORAGE_KEY)));
   }
   return loginsByCode.get(code);
 };
@@ -70,6 +70,7 @@ const Callback = () => {
   useEffect(() => {
     const query = new URLSearchParams(location.search);
     const code = query.get('code');
+    const state = query.get('state');
 
     if (!code) {
       setError({
@@ -81,7 +82,16 @@ const Callback = () => {
     }
 
     let active = true;
-    loginOnce(code).then(
+    if (!state) {
+      setError({
+        title: 'Login session not found',
+        message: 'The callback URL has no state from the login that was started.',
+        hint: 'Start the login again from the Sign In page.',
+      });
+      return undefined;
+    }
+
+    loginOnce(code, state).then(
       (verifiedUser) => active && setUserState(verifiedUser),
       (err) => {
         console.error('Fayda login failed:', err);

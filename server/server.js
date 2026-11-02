@@ -4,6 +4,7 @@ dotenv.config();
 import express from 'express';
 import cors from 'cors';
 
+import loginRoute from './routes/login.js';
 import tokenRoute from './routes/token.js';
 import userinfoRoute from './routes/userinfo.js';
 
@@ -16,6 +17,7 @@ app.use(cors(
 ));
 app.use(express.json());
 
+app.use('/api/login', loginRoute);
 app.use('/api/token', tokenRoute);
 app.use('/api/userinfo', userinfoRoute);
 
